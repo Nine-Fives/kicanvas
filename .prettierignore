@@ -10,3 +10,4 @@ docs/site
 CODE_OF_CONDUCT.md
 package-lock.json
 src/kicad/text/newstroke-glyphs.ts
+deploy/github-auth/cdk.out

@@ -104,6 +104,19 @@ section.overlay .link_button:hover {
     color: var(--fg);
 }
 
+section.overlay p[hidden] {
+    display: none;
+}
+
+section.overlay p.status {
+    font-size: 1.1em;
+    color: #ffd27f;
+}
+
+section.overlay p.auth {
+    font-size: 1.1em;
+}
+
 section.overlay p.note {
     color: var(--input-placeholder);
     font-size: 1em;

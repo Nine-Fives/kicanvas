@@ -7,6 +7,7 @@
 import { basename } from "../../base/paths";
 import { is_array } from "../../base/types";
 import { request_error_handler } from "./api-error";
+import { github_auth, type GitHubAuth } from "./github-auth";
 
 export class GitHubURLInfo {
     owner: string;
@@ -34,12 +35,13 @@ export class GitHub {
     static readonly base_url = "https://api.github.com/";
     static readonly api_version = "2022-11-28";
     static readonly accept_header = "application/vnd.github+json";
+    static readonly raw_header = "application/vnd.github.raw+json";
 
     headers: Record<string, string>;
     last_response?: Response;
     rate_limit_remaining?: number;
 
-    constructor() {
+    constructor(private auth: GitHubAuth = github_auth) {
         this.headers = {
             Accept: GitHub.accept_header,
             "X-GitHub-Api-Version": GitHub.api_version,
@@ -93,6 +95,52 @@ export class GitHub {
         };
     }
 
+    /**
+     * Fetch from the API, adding the signed-in user's token if there is one.
+     * If GitHub rejects the token, refresh it once and retry.
+     */
+    private async fetch(
+        url: URL,
+        init: { method?: string; body?: string; accept?: string } = {},
+    ): Promise<Response> {
+        const send = (token: string | null) => {
+            const headers: Record<string, string> = { ...this.headers };
+            if (init.accept) {
+                headers["Accept"] = init.accept;
+            }
+            if (token) {
+                headers["Authorization"] = `Bearer ${token}`;
+            }
+            return fetch(
+                new Request(url, {
+                    method: init.method ?? "GET",
+                    headers: headers,
+                    body: init.body,
+                }),
+            );
+        };
+
+        let token = await this.auth.get_token();
+        let response = await send(token);
+
+        if (response.status === 401 && token) {
+            token = await this.auth.handle_unauthorized();
+            if (token) {
+                response = await send(token);
+            }
+        }
+
+        await request_error_handler(response);
+
+        this.last_response = response;
+        this.rate_limit_remaining = parseInt(
+            response.headers.get("x-ratelimit-remaining") ?? "",
+            10,
+        );
+
+        return response;
+    }
+
     async request(
         path: string,
         params?: Record<string, string>,
@@ -107,21 +155,10 @@ export class GitHub {
             url.search = `?${url_params}`;
         }
 
-        const request = new Request(url, {
+        const response = await this.fetch(url, {
             method: data ? "POST" : "GET",
-            headers: this.headers,
             body: data ? JSON.stringify(data) : undefined,
         });
-
-        const response = await fetch(request);
-        await request_error_handler(response);
-
-        this.last_response = response;
-
-        this.rate_limit_remaining = parseInt(
-            response.headers.get("x-ratelimit-remaining") ?? "",
-            10,
-        );
 
         if (
             response.headers.get("content-type") ==
@@ -151,6 +188,45 @@ export class GitHub {
         return is_array(result)
             ? (result as GithubContentResponse[])
             : [result as GithubContentResponse];
+    }
+
+    /**
+     * Download a file's raw contents through the API. Unlike
+     * raw.githubusercontent.com this works for private repos (it accepts the
+     * Authorization header cross-origin), and unlike the default JSON
+     * response it handles files up to 100 MB instead of 1 MB.
+     *
+     * `path` is the file's actual path in the repo (not URL-encoded).
+     */
+    async get_raw(
+        owner: string,
+        repo: string,
+        path: string,
+        ref?: string,
+    ): Promise<File> {
+        const encoded_path = path
+            .split("/")
+            .map((part) => encodeURIComponent(part))
+            .join("/");
+        const url = new URL(
+            `repos/${owner}/${repo}/contents/${encoded_path}`,
+            GitHub.base_url,
+        );
+        if (ref) {
+            url.searchParams.set("ref", ref);
+        }
+
+        const response = await this.fetch(url, { accept: GitHub.raw_header });
+        const blob = await response.blob();
+        return new File([blob], basename(path) ?? "unknown");
+    }
+
+    /** The signed-in user, https://docs.github.com/en/rest/users/users */
+    async get_user(): Promise<{ login: string; avatar_url: string }> {
+        return (await this.request("user")) as {
+            login: string;
+            avatar_url: string;
+        };
     }
 }
 

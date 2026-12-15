@@ -1,0 +1,8 @@
+{
+    "app": "npx tsx bin/app.ts",
+    "context": {
+        "allowedOrigins": "https://kicanvas.ninefives.com,http://localhost:8001",
+        "bwsTokenParam": "/kicanvas/github-auth/bws-token",
+        "reservedConcurrency": 5
+    }
+}
