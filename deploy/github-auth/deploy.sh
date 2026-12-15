@@ -26,6 +26,17 @@ BWS_TOKEN_PARAM=/kicanvas/github-auth/bws-token
 export AWS_REGION="${AWS_REGION:-us-west-2}"
 export CDK_DEFAULT_REGION="$AWS_REGION"
 
+# Temp paths to remove on exit, whatever the exit path. A global list,
+# because an EXIT trap runs after function locals are gone.
+CLEANUP=()
+cleanup() {
+    local path
+    for path in ${CLEANUP[@]+"${CLEANUP[@]}"}; do
+        rm -rf -- "$path"
+    done
+}
+trap cleanup EXIT
+
 die() {
     echo "error: $*" >&2
     exit 1
@@ -47,7 +58,7 @@ fetch_bws() {
     echo "Fetching bws ${BWS_VERSION} (aarch64 musl)" >&2
     local tmp
     tmp="$(mktemp -d)"
-    trap 'rm -rf "$tmp"' RETURN
+    CLEANUP+=("$tmp")
     curl -fsSL -o "$tmp/bws.zip" \
         "https://github.com/bitwarden/sdk-sm/releases/download/bws-v${BWS_VERSION}/${BWS_ZIP}" ||
         die "bws download failed"
@@ -57,6 +68,7 @@ fetch_bws() {
     unzip -q -o "$tmp/bws.zip" bws -d "$tmp" || die "bws unzip failed"
     install -m 0755 "$tmp/bws" lambda/bws
     printf '%s' "$BWS_ZIP_SHA256" >"$stamp"
+    rm -rf -- "$tmp"
 }
 
 cmd_set_bws_token() {
@@ -72,7 +84,7 @@ cmd_set_bws_token() {
     # in argv or on persistent disk.
     local dir="${XDG_RUNTIME_DIR:-/dev/shm}"
     tmp="$(umask 077 && mktemp -p "$dir")"
-    trap 'rm -f "$tmp"' EXIT
+    CLEANUP+=("$tmp")
     printf '%s' "$token" >"$tmp"
     unset token
 
@@ -81,8 +93,11 @@ cmd_set_bws_token() {
         --type SecureString \
         --overwrite \
         --description "bws access token for KiCanvas GitHub sign-in Lambda (Bitwarden machine account kicanvas-github-app-lambda)" \
-        --value "file://$tmp" >/dev/null ||
+        --value "file://$tmp" >/dev/null || {
+        rm -f -- "$tmp"
         die "storing the token in SSM failed"
+    }
+    rm -f -- "$tmp"
     echo "Stored in SSM ${BWS_TOKEN_PARAM} (${AWS_REGION})." >&2
     echo "Running Lambdas pick it up on their next cold start." >&2
 }
