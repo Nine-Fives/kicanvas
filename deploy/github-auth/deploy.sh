@@ -3,8 +3,8 @@
 #
 #   ./deploy.sh set-bws-token   store the Lambda's Bitwarden machine-account
 #                               token in SSM (prompts silently)
-#   ./deploy.sh deploy          fetch the pinned bws binary and cdk deploy
-#   ./deploy.sh diff            fetch bws and cdk diff
+#   ./deploy.sh deploy [args]   fetch the pinned bws binary and cdk deploy
+#   ./deploy.sh diff [args]     fetch bws and cdk diff (args go to cdk)
 #
 # Environment:
 #   BWS_PROJECT_ID   Bitwarden project "kicanvas-github-app" (an ID, not a
@@ -114,8 +114,12 @@ cdk_cmd() {
 
 case "${1:-}" in
 set-bws-token) cmd_set_bws_token ;;
-deploy) cdk_cmd deploy ;;
-diff) cdk_cmd diff ;;
+deploy | diff)
+    # Extra arguments go to cdk, e.g. --require-approval never.
+    cmd="$1"
+    shift
+    cdk_cmd "$cmd" "$@"
+    ;;
 *)
     sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
     exit 2

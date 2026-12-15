@@ -11,7 +11,13 @@
     </head>
 
     <body>
-        <kc-kicanvas-shell id="kicanvas"></kc-kicanvas-shell>
+        <!-- Nine Fives "Sign in with GitHub" for private repos: GitHub App
+             "Nine Fives KiCanvas" and its token service, see
+             deploy/github-auth/README.md. Both values are public. -->
+        <kc-kicanvas-shell
+            id="kicanvas"
+            github-client-id="Iv23liuSZ8DrJk253R0r"
+            github-auth-url="https://zoowcr4zswv4k4fuasawgcsfg40wmjfe.lambda-url.us-west-2.on.aws/"></kc-kicanvas-shell>
     </body>
 
     <script type="module" src="kicanvas/kicanvas.js"></script>
