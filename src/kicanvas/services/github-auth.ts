@@ -159,6 +159,14 @@ export class GitHubAuth {
     async sign_in(return_to: string, current_url: string = location.href) {
         const config = this.#require_config();
         const current = new URL(current_url);
+        // Browsers only provide crypto.subtle (needed for PKCE) on secure
+        // pages: https:// or localhost.
+        if (!globalThis.crypto?.subtle) {
+            throw new GitHubAuthError(
+                "insecure_context",
+                `Sign in needs a secure page, open https://${current.host}${current.pathname}${current.search} instead`,
+            );
+        }
         const redirect_uri = `${current.origin}${current.pathname}`;
         const pending: PendingSignIn = {
             state: random_string(16),
