@@ -1,0 +1,17 @@
+{
+    "name": "kicanvas-github-auth",
+    "private": true,
+    "type": "module",
+    "description": "Token exchange Lambda for KiCanvas Sign in with GitHub",
+    "scripts": {
+        "test": "node --test test/handler.test.mjs",
+        "synth": "cdk synth",
+        "deploy": "./deploy.sh deploy"
+    },
+    "devDependencies": {
+        "aws-cdk": "^2.1150.0",
+        "aws-cdk-lib": "^2.279.0",
+        "constructs": "^10.8.1",
+        "tsx": "^4.23.16"
+    }
+}

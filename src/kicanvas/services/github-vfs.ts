@@ -12,16 +12,24 @@ import {
     based_on,
 } from "../../base/paths";
 import { GitHub, GitHubUserContent, type GitHubURLInfo } from "./github";
+import { github_auth } from "./github-auth";
 import { FileSystemBase, type FileEntry } from "./vfs";
 
 const gh_user_content = new GitHubUserContent();
 const gh = new GitHub();
 
+interface GitHubFileSource {
+    /** raw.githubusercontent.com URL, used when not signed in */
+    download_url: URL;
+    /** path within the repo, used with the API when signed in */
+    repo_path: string;
+}
+
 /**
  * Virtual file system for GitHub.
  */
 export class GitHubFileSystem extends FileSystemBase {
-    private download_urls: Map<string, URL>;
+    private sources: Map<string, GitHubFileSource>;
 
     constructor(
         url: string | URL,
@@ -29,7 +37,7 @@ export class GitHubFileSystem extends FileSystemBase {
         private single_file = false,
     ) {
         super();
-        this.download_urls = new Map<string, URL>();
+        this.sources = new Map<string, GitHubFileSource>();
 
         // try using `raw.github` directly for single file
         if (single_file) {
@@ -38,23 +46,37 @@ export class GitHubFileSystem extends FileSystemBase {
             // In single-file mode, just store file basename
             const guc_url = gh_user_content.convert_url(url);
             const name = basename(guc_url);
-            this.download_urls.set(name, guc_url);
+            this.sources.set(name, {
+                download_url: guc_url,
+                repo_path: gh_repo.path ?? name,
+            });
         }
     }
 
     async load_file(path: string): Promise<File> {
-        const download_url = this.download_urls.get(path);
-        if (!download_url) {
+        const source = this.sources.get(path);
+        if (!source) {
             throw new Error(`File ${path} not found!`);
         }
 
-        return await gh_user_content.get(download_url);
+        // raw.githubusercontent.com can't serve private repos to a browser,
+        // so when signed in go through the API instead.
+        if (github_auth.signed_in) {
+            return await gh.get_raw(
+                this.gh_repo.owner,
+                this.gh_repo.repo,
+                source.repo_path,
+                this.gh_repo.ref,
+            );
+        }
+
+        return await gh_user_content.get(source.download_url);
     }
 
     async enumerate(cur_dir: string): Promise<FileEntry[]> {
         if (this.single_file) {
             // single file, return all files directly
-            return Array.from(this.download_urls.keys()).map((v) => ({
+            return Array.from(this.sources.keys()).map((v) => ({
                 type: "file",
                 path: v,
             }));
@@ -76,7 +98,10 @@ export class GitHubFileSystem extends FileSystemBase {
                 const path = decodeURI(it.path);
                 const file_path = based_on(base_dir, path);
 
-                this.download_urls.set(file_path, new URL(it.download_url));
+                this.sources.set(file_path, {
+                    download_url: new URL(it.download_url),
+                    repo_path: it.path,
+                });
 
                 result.push({
                     type: "file",

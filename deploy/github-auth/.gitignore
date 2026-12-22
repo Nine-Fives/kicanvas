@@ -1,0 +1,5 @@
+cdk.out/
+node_modules/
+# Downloaded and checksum-verified by deploy.sh
+lambda/bws
+lambda/.bws-version

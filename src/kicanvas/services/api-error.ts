@@ -32,18 +32,27 @@ export class ForbiddenError extends BaseAPIError {
     }
 }
 
+export class UnauthorizedError extends BaseAPIError {
+    constructor(url: string, response: Response) {
+        super(`UnauthorizedError`, url, "unauthorized", response);
+    }
+}
+
 export async function request_error_handler(response: Response) {
+    if (response.ok) {
+        return;
+    }
     switch (response.status) {
-        case 200:
-            return;
+        case 401:
+            throw new UnauthorizedError(response.url, response);
         case 403:
             throw new ForbiddenError(response.url, response);
         case 404:
             throw new NotFoundError(response.url, response);
-        case 500:
+        default:
             throw new UnknownError(
                 response.url,
-                await response.text(),
+                `HTTP ${response.status}: ${await response.text()}`,
                 response,
             );
     }

@@ -33,7 +33,8 @@ section.overlay {
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
+    justify-content: safe center;
+    overflow-y: auto;
     background: var(--gradient-purple-blue-dark);
 }
 
@@ -55,6 +56,27 @@ section.overlay p {
     text-align: center;
     font-size: 1.5em;
     max-width: 50%;
+}
+
+section.overlay kc-boards-browser {
+    flex: none;
+    width: 40em;
+    max-width: 90%;
+    max-height: max(50vh, 12em);
+    margin: 1em 0 1.5em;
+}
+
+/* Make room for the list of boards. */
+section.overlay:has(kc-boards-browser:not([hidden])) h1 {
+    font-size: 2.5em;
+}
+
+section.overlay:has(kc-boards-browser:not([hidden])) p.intro {
+    display: none;
+}
+
+section.overlay kc-boards-browser[hidden] {
+    display: none;
 }
 
 section.overlay strong {
@@ -102,6 +124,19 @@ section.overlay .link_button:focus {
 
 section.overlay .link_button:hover {
     color: var(--fg);
+}
+
+section.overlay p[hidden] {
+    display: none;
+}
+
+section.overlay p.status {
+    font-size: 1.1em;
+    color: #ffd27f;
+}
+
+section.overlay p.auth {
+    font-size: 1.1em;
 }
 
 section.overlay p.note {
