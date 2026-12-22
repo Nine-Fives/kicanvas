@@ -106,7 +106,12 @@ In `docs/overrides/standalone.html`:
     github-auth-url="https://….lambda-url.us-west-2.on.aws/"></kc-kicanvas-shell>
 ```
 
-With either attribute missing, the sign-in UI is hidden and KiCanvas works
+Add `boards-repo="https://github.com/<owner>/<repo>/tree/HEAD/<directory>"`
+to list that directory's KiCad projects on the home page. The list is read
+from GitHub with the signed-in person's own token, so it's never part of the
+public page.
+
+With either `github-` attribute missing, the sign-in UI is hidden and KiCanvas works
 exactly as upstream.
 
 ## Checks

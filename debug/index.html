@@ -7,11 +7,13 @@
     <body>
         <!-- Nine Fives "Sign in with GitHub" for private repos: GitHub App
              "Nine Fives KiCanvas" and its token service, see
-             deploy/github-auth/README.md. Both values are public. -->
+             deploy/github-auth/README.md. Both values are public.
+             boards-repo is the repo listed on the home page once signed in. -->
         <kc-kicanvas-shell
             id="kicanvas"
             github-client-id="Iv23liuSZ8DrJk253R0r"
-            github-auth-url="https://zoowcr4zswv4k4fuasawgcsfg40wmjfe.lambda-url.us-west-2.on.aws/"></kc-kicanvas-shell>
+            github-auth-url="https://zoowcr4zswv4k4fuasawgcsfg40wmjfe.lambda-url.us-west-2.on.aws/"
+            boards-repo="https://github.com/Nine-Fives/ninefives_hwdesigns/tree/HEAD/boards"></kc-kicanvas-shell>
     </body>
 
     <script type="module" src="./kicanvas/kicanvas.js"></script>

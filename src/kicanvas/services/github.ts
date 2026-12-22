@@ -29,6 +29,18 @@ export class GithubContentResponse {
     url: string;
 }
 
+export interface GitHubTreeEntry {
+    /** relative to the listed tree */
+    path: string;
+    type: "blob" | "tree" | "commit";
+}
+
+export interface GitHubTreeResponse {
+    tree: GitHubTreeEntry[];
+    /** true if there were too many entries to return all of them */
+    truncated: boolean;
+}
+
 export class GitHub {
     static readonly host_name = "github.com";
     static readonly html_base_url = "https://github.com";
@@ -188,6 +200,22 @@ export class GitHub {
         return is_array(result)
             ? (result as GithubContentResponse[])
             : [result as GithubContentResponse];
+    }
+
+    /**
+     * Recursively list everything below `path` with a single request.
+     * https://docs.github.com/en/rest/git/trees
+     */
+    async git_tree(
+        owner: string,
+        repo: string,
+        ref: string,
+        path?: string,
+    ): Promise<GitHubTreeResponse> {
+        const tree = encodeURIComponent(path ? `${ref}:${path}` : ref);
+        return (await this.request(`repos/${owner}/${repo}/git/trees/${tree}`, {
+            recursive: "1",
+        })) as GitHubTreeResponse;
     }
 
     /**

@@ -21,6 +21,7 @@ import { GitHubAuth, github_auth } from "../services/github-auth";
 import { GitHubFileSystem } from "../services/github-vfs";
 import { CodebergFileSystem } from "../services/codeberg-vfs";
 import { FetchFileSystem, type IFileSystem } from "../services/vfs";
+import type { KCBoardsBrowserElement } from "./common/boards-browser";
 import { KCBoardAppElement } from "./kc-board/app";
 import { KCSchematicAppElement } from "./kc-schematic/app";
 
@@ -28,6 +29,7 @@ import kc_ui_styles from "../../kc-ui/kc-ui.css";
 import shell_styles from "./kicanvas-shell.css";
 
 import "../icons/sprites";
+import "./common/boards-browser";
 import "./common/project-panel";
 
 // Setup KCUIIconElement to use icon sprites.
@@ -92,6 +94,9 @@ class KiCanvasShellElement extends KCUIElement {
 
     @query(`p.auth`, true)
     public auth_panel: HTMLParagraphElement;
+
+    @query(`kc-boards-browser`, true)
+    public boards_browser: KCBoardsBrowserElement;
 
     /** The repo link currently being viewed, kept across sign in. */
     #current_repo?: string;
@@ -163,6 +168,8 @@ class KiCanvasShellElement extends KCUIElement {
                 await this.setup_project(vfs);
                 return;
             }
+
+            this.update_boards_browser();
 
             new DropTarget(this, async (fs) => {
                 await this.setup_project(fs);
@@ -256,6 +263,33 @@ class KiCanvasShellElement extends KCUIElement {
         return location.toString();
     }
 
+    /**
+     * List the boards in the repo given by the optional boards-repo
+     * attribute, a GitHub link such as
+     * https://github.com/owner/repo/tree/HEAD/boards. If sign in is
+     * configured the list is only shown to people who are signed in.
+     */
+    private async update_boards_browser() {
+        const repo_url = this.getAttribute("boards-repo");
+        const browser = this.boards_browser;
+        browser.hidden =
+            !repo_url || (github_auth.enabled && !github_auth.signed_in);
+        if (!repo_url || browser.hidden) {
+            return;
+        }
+
+        try {
+            await browser.load(repo_url);
+        } catch (e) {
+            console.error(e);
+            browser.hidden = true;
+            // Don't cover up the outcome of something the user did since.
+            if (!this.loading && !this.loaded) {
+                this.show_load_error(e);
+            }
+        }
+    }
+
     private update_auth_panel() {
         const panel = this.auth_panel;
         panel.replaceChildren();
@@ -287,6 +321,7 @@ class KiCanvasShellElement extends KCUIElement {
         button.addEventListener("click", () => {
             github_auth.sign_out();
             this.update_auth_panel();
+            this.update_boards_browser();
         });
         panel.append(who, " · ", button);
 
@@ -319,7 +354,7 @@ class KiCanvasShellElement extends KCUIElement {
                         <img src="images/kicanvas.png" />
                         KiCanvas
                     </h1>
-                    <p>
+                    <p class="intro">
                         KiCanvas is an
                         <strong>interactive</strong>
                         ,
@@ -337,6 +372,7 @@ class KiCanvasShellElement extends KCUIElement {
                             report any bugs</a
                         >!
                     </p>
+                    <kc-boards-browser hidden></kc-boards-browser>
                     <input
                         name="link"
                         type="text"
